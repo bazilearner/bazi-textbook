@@ -123,12 +123,30 @@ function fuyi(ch) {
           : '惟本盘印力不足（<1.5 分），无以为桥，官杀仍须列忌（杀攻身而无化）。') +
         '食伤可制杀，但泄身，须日主有根方用。';
     } else if (top === '财') {
-      use = [BI, YIN]; xi = []; jiShen = [CAI];
-      rule = '身弱·财重 → 用比劫分财帮身（第一）、用印生身（第二，须印不被财坏）；忌财再助';
-      cite = '《三命通会·论正财》「财多身弱，要印扶身」「身弱财多，喜兄弟羊刃为助」；《滴天髓阐微》「财星重叠，印绶助之反坏，帮则去财星之有余……帮之则吉，而助之则凶」；《渊海子平》「财多身弱，富屋贫人」';
-      note = '**财绝不作身弱之「用神」**——身弱不能任财，财多反为祸根（此即用户所举之例）。' +
-        '印虽生身，然财重则印先受制，「助之反坏」；故比劫居首，印须验其有无根、有无被财冲合。' +
-        '官杀于此不作忌：官能生印、印能生身，是「以官通关」之一路。';
+      /* ⚠ R1-b（v1.9.1）：比劫居首的前提是「帮身有凭」——须日主有禄或有刃（阳干）。
+         丁禄在午、阴干无刃；若命局无午（或阳干无禄刃），比劫虽可「分财」，却「不自立」：
+         帮是借力，须自身先有立足之地。此时改以印为第一——生是母子供养，源源不绝，不待自立。
+         血例（结构级）：阴火生寅月、金四见、支中无巳无午，比劫一点藏于寅中，帮而无凭 → 印为主用。 */
+      const LR = WS.luRen(ch);
+      if (!LR.hasLuRen) {
+        use = [YIN, BI]; xi = []; jiShen = [CAI];
+        rule = '身弱·财重而**日主无禄无刃** → 用印生身（第一，生不绝）、用比劫分财（第二，帮而无凭）；忌财再助';
+        cite = '《三命通会·论正财》「财多身弱，要印扶身」；《滴天髓阐微》「阴柔之火，须以木为薪」；《渊海子平》「财多身弱，富屋贫人」';
+        note = '**比劫降为第二，非因比劫不能用，而因「帮身无凭」**：' +
+          `日主 ${LR.day} 之禄在 ${LR.lu}（命局${LR.luIn ? '有' : '无'}）` +
+          (LR.ren ? `、刃在 ${LR.ren}（命局${LR.renIn ? '有' : '无'}）` : '，阴干不列刃（无处可凭）') +
+          '。帮是借力，须自身先有立足之地；生是供养，不待自立。故印居首、比劫居次。' +
+          '**R1 仍成立：财绝不作身弱之用**。官杀于此不作忌：官能生印、印能生身，是「以官通关」之一路。';
+      } else {
+        use = [BI, YIN]; xi = []; jiShen = [CAI];
+        rule = '身弱·财重 → 用比劫分财帮身（第一）、用印生身（第二，须印不被财坏）；忌财再助';
+        cite = '《三命通会·论正财》「财多身弱，要印扶身」「身弱财多，喜兄弟羊刃为助」；《滴天髓阐微》「财星重叠，印绶助之反坏，帮则去财星之有余……帮之则吉，而助之则凶」；《渊海子平》「财多身弱，富屋贫人」';
+        note = '**财绝不作身弱之「用神」**——身弱不能任财，财多反为祸根。' +
+          `日主 ${LR.day} 之禄在 ${LR.lu}（命局${LR.luIn ? '有' : '无'}）` +
+          (LR.ren ? `、刃在 ${LR.ren}（命局${LR.renIn ? '有' : '无'}）` : '，阴干不列刃') +
+          '——帮身有凭，故比劫居首；印须验其有无根、有无被财冲合。' +
+          '官杀于此不作忌：官能生印、印能生身，是「以官通关」之一路。';
+      }
     } else {
       use = [YIN, BI]; xi = []; jiShen = [SHI, CAI];
       rule = '身弱·食伤重 → 用印制食伤生身（第一）、比劫帮身（第二）；忌食伤再泄、忌财（食伤生财、财又耗身）';
@@ -366,6 +384,44 @@ function guayi(ch, dt) {
   return { text: out.join('\n'), finalWx, votes, F, T, H, B, G };
 }
 
+/* ---------- 燥湿与阴阳细分（R12：同类之中，辨有情无情） ----------
+   五行只是粗档；同一行之内，燥湿、阴阳一变，吉凶即反。
+   · 土：辰丑为湿土（生金晦火，丑更是金库）→ 忌；戌未为燥土（藏丁藏乙，暖局收湿，燥土不生金）→ 闲
+   · 水：壬／亥 为阳水与正官（有桥可引，亥中藏甲且与木支六合）→ 闲；癸／子 为阴水七杀（无制直克，且会局）→ 忌
+   只按五行分档，会把「戌未」与「丑辰」同等对待——这是 judged-core §10 规则 4／6 明令禁止的粗判。 */
+const WET_TU = ['辰', '丑'], DRY_TU = ['戌', '未'];
+/* 燥湿只论「土」：辰丑之土为湿、戌未之土为燥。
+   藏干里别的字（癸、辛、乙、丁）不属土，只作「该库的气质」注记，不可混入土列——
+   否则会写出「湿土（丑、癸、辛）」这种不通的句子。 */
+function zaoshi(ch) {
+  const zhi = ch.map(x => x.zhi), gan = ch.map(x => x.gan);
+  const hideOf = z => ZHI_HIDE[z].slice(1);
+  const wet = [];
+  zhi.forEach(z => { if (WET_TU.includes(z)) wet.push(z); });
+  zhi.forEach(z => { if (WET_TU.includes(z)) hideOf(z).forEach(h => {
+    if ((h === '戊' || h === '己') && !wet.includes(h + '（藏于' + z + '）')) wet.push(h + '（藏于' + z + '）');
+  }); });
+  const dry = [];
+  zhi.forEach(z => { if (DRY_TU.includes(z)) dry.push(z); });
+  zhi.forEach(z => { if (DRY_TU.includes(z)) hideOf(z).forEach(h => {
+    if ((h === '戊' || h === '己') && !dry.includes(h + '（藏于' + z + '）')) dry.push(h + '（藏于' + z + '）');
+  }); });
+  /* 燥土之所以为药，在「藏丁藏乙」：丁为日主之根，乙为印之根，一并记下供报告取用 */
+  const dryBonus = [];
+  zhi.forEach(z => { if (DRY_TU.includes(z)) hideOf(z).forEach(h => {
+    if (h === '丁' || h === '乙') dryBonus.push(h + '（藏于' + z + '）');
+  }); });
+
+  const at = (g) => {
+    if (gan.includes(g)) return g;
+    const z = zhi.find(z => hideOf(z).includes(g));
+    return z ? g + '（藏于' + z + '）' : null;
+  };
+  const renHai = [at('壬'), zhi.includes('亥') ? '亥' : null].filter(Boolean);
+  const guiZi = [at('癸'), zhi.includes('子') ? '子' : null].filter(Boolean);
+  return { wet, dry, dryBonus, renHai, guiZi };
+}
+
 /* ---------- 七、用神五档 ---------- */
 function wudang(ch, dt) {
   const A = guayi(ch, dt), p = A.F.party, day = p.day, dw = p.dw;
@@ -417,14 +473,38 @@ function wudang(ch, dt) {
   const jiWx = [...jiSet];
 
   /* 喜神：生用神者；若生用者即病神／忌神，则改取「同类之另一行」（帮身或助源） */
+  const ZS = zaoshi(ch);
   let xiWx = shengMe(useWx), xiWhy = '生用神者，顺用之';
+  /* ⚠ R4 规则 3（v1.9.1）：用印者，生印之官杀**不必然是喜**。
+     印已有力未受制 → 官杀可作「杀印相生」之源，属喜；
+     印有根而受制（被财克／被合绊）→ 直补水反成「水多木漂」，官杀降为**闲**；
+     印弱无根 → 水为忌（《滴天髓》「虚则补其母」，前提是母虚；母虚而补水，水泛木浮）。
+     此时改用「制病护印」之比劫为喜——制其病，即所以助其用。 */
+  if (useWx === shengMe(dw)) {
+    const yinShouZhi = jiSet.has(woKe(dw)) || p.印 < 1.5;   // 财在局为病，或印力本薄
+    if (yinShouZhi) {
+      xiWx = dw;
+      xiWhy = `用印者喜比劫：比劫**制财以护印**——制其病即所以助其用；生印之官杀反成「水多木漂」，降为闲`;
+    }
+  }
   if (jiSet.has(xiWx) || xiWx === bingWx) {
     xiWx = (useWx === shengMe(dw)) ? dw : shengMe(dw);
     xiWhy = '生用之神即病神／忌神，不可为喜——改取同类之另一行（用印则喜比劫帮身，用比劫则喜印为源）';
   }
   if (useWx === dw && xiWx === shengMe(dw) && bingWx === woKe(dw))
     xiWhy += '；但本盘病在财，**财能坏印**——印之助力须待运至印乡，或印得比劫护住方实（《滴天髓阐微》「财星重叠，印绶助之反坏」）';
-  const xian = WX.filter(w => w !== useWx && w !== xiWx && !jiSet.has(w) && !xiangWxSet.has(w));
+  let xian = WX.filter(w => w !== useWx && w !== xiWx && !jiSet.has(w) && !xiangWxSet.has(w));
+  /* ⚠ 五档不许留空（规则 1）：同一五行若一半为闲、一半为忌（土、水），则整行不入闲列，
+     改由「燥湿／阴阳细分」单列——宁可多写一行，不许写「—」。 */
+  /* ⚠ 相神须**唯一**（v1.9.1）：列三个等于没有相神——「成格赖此一字」是相神的定义。
+     取法：先取五行属喜神者（助用又成格，最为得力）；无则取属用神者；再无则取首个合格候选。 */
+  const pickRank = x => (GAN_WX[x.zi] === xiWx ? 0 : GAN_WX[x.zi] === useWx ? 1 : 2);
+  const xiangMain = xiangKept.slice().sort((a, b) => pickRank(a) - pickRank(b))[0] || null;
+  const xiangRest = xiangKept.filter(x => x !== xiangMain);
+
+  const xianSub = [];
+  if (ZS.dry.length) xianSub.push(`燥土（${ZS.dry.join('、')}）`);
+  if (ZS.renHai.length) xianSub.push(`壬亥（${ZS.renHai.join('、')}）`);
 
   const line = (dang, z, men, why) => out.push(`  ${dang} | ${z} | ${men} | ${why}`);
   out.push('  档 | 字／五行 | 门 | 依据与落点');
@@ -434,19 +514,36 @@ function wudang(ch, dt) {
       ? (A.H.pickWx === useWx ? '扶抑＝调候（同字）' : '扶抑门（调候降为辅）')
       : '调候门（扶抑降为辅）',
     A.F.rule + '；透干者力显、藏支者待引');
-  line('**相神**', xiangKept.length ? xiangKept.slice(0, 3).map(x => `${x.zi}（${x.where}·${x.ss}）`).join('、') : '命局无可用相神（待运补）',
-    '格局门', `格神 ${A.G.geSS}，格局门用 ${A.G.useKey}；《论相神紧要》「伤相甚于伤用」` +
+  line('**相神**', xiangMain ? `${xiangMain.zi}（${xiangMain.where}·${xiangMain.ss}）` : '命局无可用相神（待运补）',
+    '格局门', `格神 ${A.G.geSS}，格局门用 ${A.G.useKey}；《论相神紧要》「伤相甚于伤用」。` +
+    (xiangMain && GAN_WX[xiangMain.zi] === xiWx ? `取${xiangMain.zi}而不取他字：其五行属喜神（${xiWx}），助用兼成格，一字两得` : '') +
+    (xiangRest.length ? `；余 ${xiangRest.map(x => x.zi + '(' + x.ss + ')').join('、')} 降为**候选**，不列相神——相神须唯一` : '') +
     (xiangHeld.length ? `。⚠ ${xiangHeld.map(x => x.zi + '(' + x.ss + ')').join('、')} 虽合格局门之候选，却是本病／本忌，**只算「带忌」，不算相神**` : ''));
   const xiChars = charsOfWx(ch, xiWx);
   line('喜神', `${xiWx}（${wxName(day, xiWx)}）：${xiChars.length ? xiChars.slice(0, 3).map(c => c.where + c.zi).join('、') : '局中无'}`,
     '扶抑（助用）', xiWhy);
-  line('闲神', xian.length ? xian.map(w => `${w}（${wxName(day, w)}）`).join('、') : '—', '扶抑（不助不伤）',
-    `不助不伤、略有益者。本盘病在「${bing[0]}」（${r2(bing[1])} 分）；燥湿之分另见 judgment-core §10 规则 4`);
-  line('忌神', jiWx.length ? jiWx.map(w => `${w}（${wxName(day, w)}）`).join('、') : '—',
+  const xianTxt = [xian.map(w => `${w}（${wxName(day, w)}）`).join('、'), ...xianSub].filter(Boolean).join('、');
+  line('闲神', xianTxt || '—', '理法（不助不伤）',
+    `不助不伤、略有益者。本盘病在「${bing[0]}」（${r2(bing[1])} 分）。` +
+    (xianSub.length
+      ? `**同五行再分燥湿阴阳**（judgment-core §10 规则 4、6）：` +
+        [
+          ZS.dry.length ? `燥土（${ZS.dry.join('、')}）——暖局、收湿${ZS.dryBonus.length ? '、' + ZS.dryBonus.join('') : ''}，且**燥土不生金**，故不助病` : '',
+          ZS.renHai.length ? `壬亥（${ZS.renHai.join('、')}）——正官有情，亥中藏甲为桥，官化为印；然水终非生身之物，故止于闲` : '',
+        ].filter(Boolean).join('；') + '。以上皆不助不伤而略有益，得火则转喜，故不入忌列' : ''));
+  /* 忌神同样须细分：湿土、阴水不可与燥土、阳水同列一档 */
+  const jiSub = [];
+  if (ZS.wet.length) jiSub.push(`湿土（${ZS.wet.join('、')}）`);
+  if (ZS.guiZi.length) jiSub.push(`阴水（${ZS.guiZi.join('、')}）七杀`);
+  const jiWxShow = jiWx.filter(w => !(w === '土' && ZS.wet.length) && !(w === '水' && ZS.guiZi.length));
+  line('忌神', [jiWxShow.map(w => `${w}（${wxName(day, w)}）`).join('、'), ...jiSub].filter(Boolean).join('、') || '—',
     '扶抑（克用／助病）',
     `克用（${WX.filter(w => KE[w] === useWx).join('') || '无'}）＋助病（生${bing[0]}者）＋病神本身；` +
     (guanException
-      ? `**官杀（${guanWx}）已除去**：印 ${r2(p.印)} 分在局，官能生印、印能生身，属煞印相生一路`
+      ? (ZS.guiZi.length
+        ? `**官杀分阴阳处置**：印 ${r2(p.印)} 分在局，壬${ZS.renHai.length ? '亥' : ''}（正官）能生印，作闲；` +
+          `而${ZS.guiZi.join('、')}（七杀）无制直克、且易会水局，仍列忌——「同类之中辨有情无情」`
+        : `**官杀（${guanWx}）已除去**：印 ${r2(p.印)} 分在局，官能生印、印能生身，属煞印相生一路`)
       : (v.conclDir === '弱'
         ? `官杀（${guanWx}）未设例外：印仅 ${r2(p.印)} 分，不足以为桥，杀直攻身`
         : `官杀（${guanWx}）列忌，是因本盘并非身弱而是${v.conclDir === '强' ? '身强' : '中和偏强'}——官杀生印即助病，与「身弱用官生印」不是一回事`)));
@@ -455,7 +552,7 @@ function wudang(ch, dt) {
     out.push('  ⚠ 相神与用神**同五行**：不是算错——两门所指不同（扶抑门以印生身，格局门以印制伤／化杀），' +
       '一字兼两用。但**不可写成「相神即用神」**，须分别标门。');
   out.push('  ⚠ 三处必修声明（缺一则读者必误读）：');
-  out.push('    ① **门**：调候门、格局门、扶抑层各有所指，六档表中「喜神」取扶抑义，与《论相神紧要》「相神又名喜神」不同名同义；');
+  out.push('    ① **门**：调候门、格局门、扶抑层各有所指，五档表中「喜神」取扶抑义，与《论相神紧要》「相神又名喜神」不同名同义；');
   out.push('    ② **口径**：本表五行分数用 wangshuai.js 细口径（含月支×2、含局力），与 detail.js 的五行分布（粗口径）**不可相加、不可互校**；');
   out.push('    ③ **限定**：五行喜忌是结构判断，落地到方位／行业／颜色仅为传统取象，不构成决策依据。');
   return { text: out.join('\n'), useWx, useSS, xiang: xiangKept, xiangHeld, xiWx, jiWx, xian, bing, p, A };
@@ -533,7 +630,7 @@ function check(ch, dt) {
     hDiff ? `调候取 ${A.H.pickWx}、扶抑取 ${W.useWx}——归一表已裁：主用 ${A.finalWx}，另一门降为辅；**报告须照抄此裁决，不许两说并列**`
       : '两门同字或无冲突',
     '《子平真诠·论用神配气候得失》「必须参合气候」——是参合，不是取代', '软');
-  add(10, '相神／用神／喜神均已标门', true, '六档表已逐档标门（调候／格局／扶抑）', 'SKILL.md〈相神门类纪律〉第 1 条');
+  add(10, '相神／用神／喜神均已标门', true, '五档表已逐档标门（调候／格局／扶抑）', 'SKILL.md〈相神门类纪律〉第 1 条');
 
   out.push('  # | 校验项 | 结果 | 说明');
   res.forEach(x => out.push(`  ${x.no} | ${x.name} | ${x.ok ? '✔ 通过' : '✘ **不通过**'} | ${x.msg}`));
@@ -550,8 +647,53 @@ function check(ch, dt) {
   } else {
     out.push('  → 十查全过：用神、相神、喜忌之间无经典上不可能成立的组合。');
   }
-  out.push('  ⚠ 十查是**下限**，不是「验算通过即正确」。它只能排除自相矛盾，不能替代对经典的判断。');
+  out.push('  ⚠ 十查是**下限**，不是「验算通过即正确」。它只能排除自相矛盾，不能替代对经典的判断；');
+  out.push('    **「十查全过」不得作为结论正确的凭据**，须与下面的存疑项一并交付。');
+
+  /* ⚠ R14（v1.9.1）：十查是下限，**全过反而不正常**。
+     一条永远通过的检查等于没查——故本节必附「存疑项」，逐条给出「若此条不成立会怎样」。
+     疑项由可量条件生成，不靠模型自省；条数为 0 时脚本自报异常。 */
+  const yx = [];
+  const useChars2 = charsOfWx(ch, W.useWx);
+  if (useChars2.length && !useChars2.some(x => x.kind === '透干'))
+    yx.push(['用神藏而不透', `用神 ${W.useWx} 只在地支（${useChars2.map(x => x.where + x.zi).join('、')}），未透天干`,
+      '藏支者须待运引；**不可写成「用神已到位」**，未引之年其力只算三四成']);
+  const xMain = Array.isArray(W.xiang) ? W.xiang[0] : W.xiang;
+  if (xMain && xMain.zi && GAN_WX[xMain.zi] === W.useWx)
+    yx.push(['相神与用神同五行', `相神 ${xMain.zi} 与用神 ${W.useWx} 同气`,
+      '两门所指不同（一为生身、一为成格），**须分别标门**；并作一谈，读者会以为多了一味药']);
+  const LR2 = WS.luRen(ch);
+  if (!LR2.hasLuRen)
+    yx.push(['日主无禄无刃', `日主 ${LR2.day} 之禄在 ${LR2.lu}（局中无），阴干亦无刃可凭`,
+      '比劫帮身**无凭**：纵行比劫之运，其力亦只七成；不可把「帮」当作「生」来许愿']);
+  const bingChars = charsOfWx(ch, W.bing[2]).filter(x => x.kind === '透干');
+  if (bingChars.length)
+    yx.push(['病根透干', `病神 ${W.bing[2]} 透于天干（${bingChars.map(x => x.zi).join('、')}）`,
+      '透干则应速而势显；地支纵有救应，也压不住天干之病，病根当令之年须格外保守']);
+  if (W.useWx && useTouchedByHe(ch, W.useWx))
+    yx.push(['用神逢合', `用神 ${W.useWx} 之支在局中逢合`, '合而不化则用神受绊，该十年之力打折；须写明是「合」还是「合化」']);
+
+  if (yx.length) {
+    out.push('');
+    out.push('  —— 存疑项（**必写进报告**，不许省略；这是本次推演最脆的几处）——');
+    yx.slice(0, 4).forEach((y, i) => out.push(`  ${i + 1}. 【${y[0]}】${y[1]}　→ 若此条不成立：${y[2]}`));
+  } else {
+    out.push('');
+    out.push('  ⚠ 存疑项为 0——**这不正常**。任何一张盘都有一两处判据处于边缘；');
+    out.push('    存疑为 0，多半是「照着结论倒推」而非「照判据推出来」，须回退重判。');
+  }
   return out.join('\n');
+}
+
+/* 用神之支是否在局中逢六合（供「存疑项」判据） */
+function useTouchedByHe(ch, useWx) {
+  try {
+    const P = require('./paipan.js');
+    const zhi = ch.map(x => x.zhi);
+    const useZhi = charsOfWx(ch, useWx).filter(x => String(x.where).includes('支')).map(x => x.zi);
+    const HE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
+    return useZhi.some(z => HE[z] && zhi.includes(HE[z]));
+  } catch (e) { return false; }
 }
 
 /* ---------- CLI ---------- */
