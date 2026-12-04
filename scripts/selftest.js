@@ -6,6 +6,10 @@
  *   node scripts/selftest.js
  *   node scripts/selftest.js --quiet     # 只打印结论行
  *
+ * 另查一类「判读口径」问题（v1.8.0 新增，见 ⑤）：
+ *   五步里的**取用神**是否自洽——用忌同字、身弱用财、身弱忌官而印在、相神即忌、身弱忌比劫，
+ *   这五种在经典上不可能成立；一旦出现，必是判读链断了，而不是「表述可更充分」。
+ *
  * 查三类问题（都是「只比日柱查不出来」的那类）：
  *   ① 时干是否由日干按五鼠遁起 —— 查「日主与时干不匹配」的错盘
  *   ② 晚子时是否自洽 —— 23:00–24:00 的盘必须与「次日 00:10」同盘
@@ -81,6 +85,34 @@ const b = P.makeChart('1995-08-20 23:55', 1, 'same');
 if (a.p.day === b.p.day) bad.push('--zi same 与默认口径日柱相同，开关未生效');
 if (b.p.time[0] !== wuShu(b.p.day[0], '子')) bad.push('--zi same 的时干未按当日日干起');
 
+/* ⑤ 取用神自洽（v1.8.0）：四类代表盘 × 十查，硬错必须为 0
+   四类：局成杀重（用印）／财重身弱（用比劫）／比劫满盘（用官杀，虚用待运）／弱极疑从 */
+let ys = [];
+try {
+  const Y = require('./yongshen.js');
+  const W = require('./wangshuai.js');
+  const GJ = require('./geju.js');
+  const cases = [
+    ['庚午 辛巳 庚辰 癸未', '局成杀重'],
+    ['戊戌 戊午 甲辰 己巳', '财重身弱'],
+    ['甲寅 丁卯 甲子 甲子', '比劫满盘'],
+    ['壬子 壬子 丙子 戊子', '弱极疑从']
+  ];
+  for (const [gz, tag] of cases) {
+    const ch = GJ.parseChart(gz);
+    const txt = Y.check(ch, null);
+    if (/项硬性不通过/.test(txt)) ys.push(`${tag}（${gz}）出现硬性不通过：` + (txt.match(/第 \d+ 查「[^」]+」/g) || []).join('、'));
+    /* 恒等校验：用神五行不得出现在忌神五行里 */
+    const W5 = Y.wudang(ch, null);
+    if (W5 && W5.useWx && (W5.jiWx || []).includes(W5.useWx)) ys.push(`${tag}（${gz}）用神 ${W5.useWx} 同时列在忌神`);
+    /* 强弱判定三处必须同一实现：verdict 与 scoreData 的 dir 不得互斥 */
+    const v = W.verdict(ch);
+    if (v.conclDir === '弱' && v.pct > 60) ys.push(`${tag}（${gz}）判身弱而局力占比 ${v.pct.toFixed(1)}%——口径互斥`);
+  }
+} catch (e) {
+  ys.push('取用神自检未能执行：' + e.message);
+}
+
 say(`① 五鼠遁 + ② 晚子时自洽：${checked} 个时刻（含 ${ziCases} 个晚子时）`);
 bad.slice(0, 12).forEach(x => say(`  ✗ ${x}`));
 say(`   违例 ${bad.length}`);
@@ -88,7 +120,10 @@ say(`③ 回归（非子时，四柱/纳音/地势/旬空）：`);
 regress.slice(0, 12).forEach(x => say(`  ✗ ${x}`));
 say(`   违例 ${regress.length}`);
 say(`④ 两派开关：默认 ${a.p.day}${a.p.time} ／ --zi same ${b.p.day}${b.p.time}`);
+say(`⑤ 取用神十查（四类代表盘）：`);
+ys.slice(0, 12).forEach(x => say(`  ✗ ${x}`));
+say(`   违例 ${ys.length}`);
 
-const total = bad.length + regress.length;
+const total = bad.length + regress.length + ys.length;
 console.log(total === 0 ? '结果：违例 0 —— 排盘口径自检通过' : `结果：共 ${total} 处违例 —— 不得出稿`);
 process.exit(total === 0 ? 0 : 1);
