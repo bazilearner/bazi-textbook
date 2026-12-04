@@ -5,7 +5,7 @@
 一套给 AI 智能体（Claude Code / WorkBuddy / Codex / Cursor 等支持 Agent Skills 的工具）使用的八字推演技能。
 脚本负责把数算准，典籍负责给依据，报告按教材的写法把推导过程摊开给你看。
 
-`v1.8.0` · `MIT` · **完全离线** · 简体中文
+`v1.9.1` · `MIT` · **完全离线** · 简体中文
 
 > 常见开源八字项目给你一张盘和一堆五行数字；
 > 这个技能给你的是**「为什么先算这一步、这一步怎么数出来、结果怎么影响下一步」**。
@@ -30,7 +30,7 @@
 
 想直接看版式：[**下载 4 页节选 `docs/sample-report.pdf`**](docs/sample-report.pdf)（节选，非全篇）。
 
-### 报告结构：八篇（教学式 24—32 页，基线 26 页 / 38 张表）
+### 报告结构：八篇（教学式 24—32 页，基线 26 页 / 39 张表）
 
 | 篇 | 内容 | 一句话 |
 |---|---|---|
@@ -194,7 +194,14 @@ python3 scripts/render.py 报告.md -o 报告.pdf --title "八字推演" --subti
 | **结论式**（客户报告） | 要一份报告、结论说清楚 | 8—12 页 | `references/report-blueprint.md`（八篇＋附录 A—E） |
 | **教学式**（细致式） | 要细致、全面、把全流程说清楚、像教材那样 | **24—32 页**（基线 26，≥30 张表） | `references/teaching-flow.md` ＋ `detail-style.md` ＋ `depth-baseline.md` |
 
-PDF 由 `scripts/pdfkit.py` 生成（reportlab，跨平台字体，支持 ttc 子字体），
+**出稿两条路，默认走 HTML**（v1.9.1 定死，不再让模型挑省力的那条）：
+
+| 路径 | 命令 | 适合 | 特点 |
+|---|---|---|---|
+| **HTML → PDF（默认）** | `python3 scripts/render_html.py 报告.md -o 报告.pdf` | ≥15 页、要打印留档、要好看 | 封面／自动页码目录／三线表／五档徽章现成；需 WeasyPrint |
+| Markdown → PDF（兜底） | `python3 scripts/render.py 报告.md -o 报告.pdf` | 表格极多、要跑像素体检 | reportlab，跨平台字体，支持 ttc 子字体 |
+
+**封面、目录、五档徽章、提示框是交付固定要件——缺封面或缺目录的 PDF 判为不合格。**
 `scripts/checkup.py` 负责出稿前体检：像素级版面检查（表格画到纸外、末行压页边）＋ 标记残留（`**`、`<b>`）＋ 缺字形预检。
 
 ### 深度是量出来的：两条命令
@@ -227,12 +234,15 @@ bazi-textbook/
 │   ├── teaching-flow.md          # 教学式五步推导链的逐步规范
 │   ├── detail-style.md           # 细致式章节骨架与颗粒度
 │   ├── report-blueprint.md       # 报告八篇骨架（结论式/教学式两套页数）+ 附录 A—E
-│   ├── depth-baseline.md         # 深度基线：≥18 页/≥1.5 万字/38 张表清单
+│   ├── depth-baseline.md         # 深度基线：≥18 页/≥1.5 万字/39 张表清单
 │   ├── guidance-style.md         # 白话速读／术语对照／落地动作
 │   ├── judgment-core.md          # 判读内核：六层、四门、六亲、疾病、应期
 │   ├── geju-chengbai.md          # 格局成败、顺逆用、相神
 │   ├── relations-tables.md       # 合冲刑害会、十二长生、旬空、藏干、神煞查法、五鼠遁
 │   ├── tiaohou-table.md          # 调候用神表（十干 × 十二月）
+│   ├── yongshen-rules.md         # 取用神硬规则 R1—R15（次序、前提、口径双声明）
+│   ├── html-report.md            # HTML 出稿路径：写法约定、版本坑、坐标级自检
+│   ├── monthly-advisory.md       # 逐月建议体例（三合三会须三字齐、虚拱须填实）
 │   └── zi-shi-dayroll.md         # 晚子时换日与日界
 ├── scripts/
 │   ├── paipan.js                 # 排盘：四柱、十神、藏干、长生、旬空、神煞、大运流年
@@ -249,8 +259,11 @@ bazi-textbook/
 │   ├── pdfkit.py                 # PDF 版式
 │   ├── checkup.py                # 出稿前体检（版面/标记/字形）
 │   ├── depthcheck.py             # 深度体检（页数/字数/分章字数/禁语）
-│   ├── render.py                 # Markdown → PDF：一条命令出稿
+│   ├── render_html.py            # Markdown → HTML → PDF：封面／目录／徽章（默认路径）
+│   ├── render.py                 # Markdown → PDF：一条命令出稿（兜底）
 │   └── selftest.js               # 排盘口径自检（晚子时换日/五鼠遁，3360 个时刻）
+├── assets/
+│   └── report.css                # 出版级版式表（宋体正文／黑体标题／楷体引文）
 ├── examples/
 │   ├── sample-chart.txt          # 示例输出（虚构命例）
 │   └── sample-prompts.md         # 三句可直接复制的提示词
