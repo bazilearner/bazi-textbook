@@ -239,8 +239,78 @@ function kexie(ch) {
   return out.join('\n');
 }
 
-/* ---------- 六、力量计分（口径声明） ---------- */
-function score(ch) {
+/* ---------- 六、局力（三会／三合／半合／拱／冲／六合） ----------
+   ⚠ 这一节是 v1.8.0 补的，起因是一次实测：
+   四柱「庚午 辛巳 庚辰 癸未」，年月时三支恰成「巳午未三会火方」（官杀成方），
+   而旧版计分只看单字不看成局，算出「同类 56%＝身强倾向」，
+   于是取用神时把伤官（水）当用神、把比劫印星当忌神——**方向整反**。
+   《滴天髓·方局》：「方是方兮局是局，方要得方莫混局」——三会成方之力，
+   大于三支各自单论之和；成局则局中杂气受制，单字之根不可再按原分计。
+   故强弱必须先看「局」，再看「字」：**局力优先于零散之数**。            */
+function juli(ch) {
+  const zhi = ch.map(p => p.zhi);
+  const day = ch[2].gan, dayWx = GAN_WX[day];
+  const items = [];          // { kind, name, wx, force, note }
+  const add = (kind, name, wx, force, note) => items.push({ kind, name, wx, force, note: note || '' });
+
+  /* 三会（方）：三支全 → 2.0；只两支 → 0.5（会方不全，只助其势，不作成局） */
+  P.SANHUI.forEach(s => {
+    const have = s.z.filter(z => zhi.includes(z));
+    if (have.length === 3) add('三会成方', `${s.z.join('')}三会${s.w}方`, s.w, 2.0,
+      '三支全见，力最大；局中杂气受制');
+    else if (have.length === 2) add('会方不全', `${have.join('')}（${s.z.join('')}之两字）`, s.w, 0.5,
+      '缺一支，未成方，只助势');
+  });
+  /* 三合（局）：三支全 → 1.5；两支含中神（半合）→ 0.75；两支缺中神（拱）→ 0.25 */
+  P.SANHE.forEach(s => {
+    const have = s.z.filter(z => zhi.includes(z));
+    if (have.length === 3) add('三合成局', `${s.z.join('')}三合${s.w}局`, s.w, 1.5,
+      '三支全见；中神得地，化气最专');
+    else if (have.length === 2) {
+      if (have.includes(s.z[1])) add('半合', `${have.join('')}半合${s.w}`, s.w, 0.75, `含中神${s.z[1]}，力可用`);
+      else add('拱合', `${have.join('')}拱${s.z[1]}`, s.w, 0.25, '虚拱，中神不在局，力薄，须运年填实');
+    }
+  });
+  /* 六冲：被冲之支，本气之根摇动，该支本气分减半（月支受冲加倍计其失） */
+  ch.forEach((p, i) => {
+    const hit = ch.some((q, j) => j !== i && P.CHONG.some(c => mk(c[0], c[1]) === mk(p.zhi, q.zhi)));
+    if (hit) {
+      const ss = P.shiShen(day, ZHI_HIDE[p.zhi][0]);
+      const lose = 0.5 * (i === 1 ? 2 : 1);
+      add('冲拔', `${POS[i][0]}支${p.zhi}受冲`, GAN_WX[ZHI_HIDE[p.zhi][0]], -lose,
+        `本气${ZHI_HIDE[p.zhi][0]}（${ss}）之根摇动，减半${i === 1 ? '；月支受冲，加倍计失' : ''}`);
+    }
+  });
+  /* 六合：合则羁绊，该支本气减三成（不取「合化」，化气须化神得令，另在格局门判）
+     ⚠ 例外：两支同属一个已成之三会／三合局者，不另计羁绊——「合」与「会同向」，不是牵制。
+     实测踩过：午未既六合又同属巳午未火方，若两头都扣分，火局反被削弱，与「三会力最大」自相矛盾。 */
+  const chengSets = [];
+  P.SANHUI.forEach(s => { if (s.z.every(z => zhi.includes(z))) chengSets.push(s.z); });
+  P.SANHE.forEach(s => { if (s.z.every(z => zhi.includes(z))) chengSets.push(s.z); });
+  ch.forEach((p, i) => {
+    const partner = ch.find((q, j) => j !== i && P.HE6.some(c => mk(c[0], c[1]) === mk(p.zhi, q.zhi)));
+    if (!partner) return;
+    if (chengSets.some(s => s.includes(p.zhi) && s.includes(partner.zhi))) return;   // 同局不另计
+    const ss = P.shiShen(day, ZHI_HIDE[p.zhi][0]);
+    const lose = 0.3 * (i === 1 ? 2 : 1);
+    add('合绊', `${POS[i][0]}支${p.zhi}逢合`, GAN_WX[ZHI_HIDE[p.zhi][0]], -lose,
+      `本气${ZHI_HIDE[p.zhi][0]}（${ss}）被羁绊，减三成；合化与否另判`);
+  });
+
+  /* 归属：该五行与日主同类（比劫＝同五行；印＝生我）则计入同类，否则异类 */
+  let same = 0, diff = 0;
+  items.forEach(it => {
+    const isSame = (it.wx === dayWx) || (SHENG[it.wx] === dayWx);
+    it.cls = isSame ? '同类' : '异类';
+    if (isSame) same += it.force; else diff += it.force;
+  });
+  const cheng = items.some(it => it.kind === '三会成方' || it.kind === '三合成局');
+  return { items, same, diff, cheng };
+}
+const mk = (a, b) => [a, b].sort().join('');
+
+/* ---------- 六之一、力量计分（口径声明） ---------- */
+function scoreData(ch) {
   const day = ch[2].gan;
   const items = [];
   const add = (zi, pos, base, ling) => items.push({ zi, pos, ss: P.shiShen(day, zi), base, ling });
@@ -252,37 +322,67 @@ function score(ch) {
     });
   });
   items.push({ zi: day, pos: '日干本体', ss: '日主', base: 1, ling: false, self: true });
+  let same = 0, diff = 0;
+  items.forEach(it => {
+    it.score = it.base * (it.ling ? 2 : 1);
+    if (classOf(it.ss) === '同类') same += it.score; else diff += it.score;
+  });
+  const ju = juli(ch);
+  const tot = same + diff, tot2 = tot + ju.same + ju.diff;
+  const pct = tot ? (same / tot * 100) : 0;
+  const pct2 = tot2 ? ((same + ju.same) / tot2 * 100) : 0;
+  return { items, same, diff, tot, pct, ju, pct2 };
+}
+
+function score(ch) {
+  const d = scoreData(ch);
   const out = ['── ⑥ 力量计分（口径声明，可逐项复算）──'];
   out.push('  口径：天干（年／月／时）各 1 分；日干本体 1 分（计入同类，以示自带的「一分」）；' +
     '地支本气 1 分、中气 0.5 分、余气 0.25 分；**月支各项再乘 2**（月令司权，一月之令当一季之气）。');
   out.push('  序 | 字 | 位置 | 十神 | 基础分 | 月令加权 | 得分 | 归类');
-  let same = 0, diff = 0;
-  items.forEach((it, i) => {
-    const f = it.base * (it.ling ? 2 : 1);
-    const c = classOf(it.ss);
-    if (c === '同类') same += f; else diff += f;
-    out.push(`  ${i + 1} | ${it.zi} | ${it.pos} | ${it.ss} | ${it.base} | ${it.ling ? '×2' : '—'} | ${r(f)} | ${c}`);
+  d.items.forEach((it, i) => {
+    out.push(`  ${i + 1} | ${it.zi} | ${it.pos} | ${it.ss} | ${it.base} | ${it.ling ? '×2' : '—'} | ${r(it.score)} | ${classOf(it.ss)}`);
   });
-  const tot = same + diff;
-  const pct = tot ? (same / tot * 100) : 0;
-  out.push(`  → 同类合计（比劫＋印）**${r(same)}** 分；异类合计（财＋官杀＋食伤）**${r(diff)}** 分；总计 ${r(tot)}`);
-  out.push(`  → 同类占比 **${pct.toFixed(1)}%**`);
-  const judge = pct >= 55 ? '身强倾向' : pct >= 45 ? '中和倾向' : '身弱倾向';
+  out.push(`  → 同类合计（比劫＋印）**${r(d.same)}** 分；异类合计（财＋官杀＋食伤）**${r(d.diff)}** 分；总计 ${r(d.tot)}`);
+  out.push(`  → 同类占比（单字口径）**${d.pct.toFixed(1)}%**`);
+  const judge = d.pct >= 55 ? '身强倾向' : d.pct >= 45 ? '中和倾向' : '身弱倾向';
   out.push(`  → 判定线（本技能口径）：≥55% 身强倾向；45%—55% 中和倾向；<45% 身弱倾向　→ **${judge}**`);
   out.push('  ⚠ 计分只是**辅助**，不是结论。它给出的是一个可核的数字；' +
     '真正的判定必须与「得令／得地／得生／得助」四问合看——' +
-    '尤其两种情形必须以四问为准：① **得令且得地**而计分不足的（月令之权大于零散之数）；' +
-    '② 计分虽高而**全无本气根**的（无根之扶，虚而不实）。');
+    '尤其三种情形必须以四问与「局」为准：① **得令且得地**而计分不足的（月令之权大于零散之数）；' +
+    '② 计分虽高而**全无本气根**的（无根之扶，虚而不实）；' +
+    '③ **三会／三合成局**的（局力大于单字之和，见⑥之二）。');
   return out.join('\n');
 }
 const r = x => Math.round(x * 100) / 100;
 
+/* ---------- 六之二、局力修正 ---------- */
+function juliText(ch) {
+  const d = scoreData(ch);
+  const out = ['── ⑥之二 局力修正（成局之力，逐项可复算）──'];
+  out.push('  口径：三会成方 ＋2.0；三合成局 ＋1.5；半合 ＋0.75；拱（虚拱）＋0.25；' +
+    '会方／三合只两支的「不全」＋0.5；受冲之支本气 －0.5（月支加倍）；逢六合之支本气 －0.3（月支加倍）。' +
+    '加减分**只加在「局」所成之五行**，不重复计单字。');
+  if (!d.ju.items.length) {
+    out.push('  → 命局无成局、无冲无合：局力为 0，单字口径即最终口径。');
+  } else {
+    out.push('  局 | 类型 | 五行 | 归属 | 加减分 | 说明');
+    d.ju.items.forEach(it => out.push(`  ${it.name} | ${it.kind} | ${it.wx} | ${it.cls} | ${it.force > 0 ? '+' : ''}${r(it.force)} | ${it.note}`));
+    out.push(`  → 局力合计：同类 ${d.ju.same >= 0 ? '+' : ''}${r(d.ju.same)}　异类 ${d.ju.diff >= 0 ? '+' : ''}${r(d.ju.diff)}`);
+    out.push(`  → 修正后：同类 **${r(d.same + d.ju.same)}** ／ 异类 **${r(d.diff + d.ju.diff)}** → 占比 **${d.pct2.toFixed(1)}%**` +
+      `（单字口径 ${d.pct.toFixed(1)}%，差 ${(d.pct2 - d.pct >= 0 ? '+' : '') + (d.pct2 - d.pct).toFixed(1)} 个百分点）`);
+    if (d.ju.cheng) out.push('  ⚠ **有局成（三会／三合）**：局力优先于零散之数——' +
+      '局成之党，其力按整局论；局中被化之支的杂气不可再按原分作根（《滴天髓·方局》「方要得方莫混局」）。');
+    else out.push('  → 无三会／三合全成，只有半合、拱、冲、合之加减：仍以单字口径为主，局力作修正。');
+  }
+  return out.join('\n');
+}
+
 /* ---------- 七、四问汇总 ---------- */
-function summary(ch, dt) {
+function verdict(ch) {
   const day = ch[2].gan, dayWx = GAN_WX[day];
   const monthZhi = ch[1].zhi, mWx = GAN_WX[ZHI_HIDE[monthZhi][0]];
   const self = P.wangXiang(mWx)[dayWx];
-  const zhiArr = ch.map(p => p.zhi);
   let rootBen = false, rootMid = false;
   ch.forEach(p => ZHI_HIDE[p.zhi].forEach((h, k) => {
     if (GAN_WX[h] === dayWx) { if (k === 0) rootBen = true; else rootMid = true; }
@@ -306,43 +406,64 @@ function summary(ch, dt) {
   const a4 = hasBiTou ? '得助（比劫透干）' : hasBi ? '得助（比劫藏支）' : '无助';
   const good = [a1.startsWith('得令'), rootBen || rootMid, hasYin || hasYinTou, hasBi || hasBiTou].filter(Boolean).length;
   const delingOK = (self === '旺' || self === '相');
-  const out = ['── ⑦ 四问汇总 ──'];
-  out.push('  问 | 答 | 要点');
-  out.push(`  ① 得令否 | ${a1} | 月支 ${monthZhi}（${mWx}），日主 ${dayWx} 处「${self}」`);
-  out.push(`  ② 得地否 | ${a2} | ` + (rootBen ? '有本气根，根深' : rootMid ? '仅中／余气根，遇冲泄即拔' : '四支无日主之根'));
-  out.push(`  ③ 得生否 | ${a3} | ` + (hasYinTou ? '印星透干，源有显路' : hasYin ? '印居地支，源厚不显' : '全局无印'));
-  out.push(`  ④ 得助否 | ${a4} | ` + (hasBiTou ? '比劫透干，可分担财官' : hasBi ? '比劫藏支，力藏' : '无反手相帮'));
-  out.push(`  → 四问中「占」${good} 项（供参考，不作权重）`);
-
-  /* 综合判定：月令与根优先，计分只作校验——两条互校，不一致时明说 */
-  const sc = score(ch);
-  const m = sc.match(/同类占比 \*\*([\d.]+)%\*\*/);
-  const pct = m ? Number(m[1]) : null;
-  const pctJudge = pct === null ? '—' : pct >= 55 ? '身强倾向' : pct >= 45 ? '中和倾向' : '身弱倾向';
-  const pctDir = pctJudge === '—' ? '中' : (pctJudge.includes('强') ? '强' : pctJudge.includes('弱') ? '弱' : '中');
+  const d = scoreData(ch);
+  const pctBase = d.pct, pct = d.pct2;
+  const chengItem = d.ju.items.find(it => it.kind === '三会成方' || it.kind === '三合成局');
+  const juMargin = d.ju.same - d.ju.diff;
+  const pctJudge = pct >= 55 ? '身强倾向' : pct >= 45 ? '中和倾向' : '身弱倾向';
+  const pctDir = pctJudge.includes('强') ? '强' : pctJudge.includes('弱') ? '弱' : '中';
   let concl, conclDir, why;
-  if (delingOK && rootBen) {
+  if (chengItem && juMargin <= -1.5) {
+    concl = '**身弱（局成而异党得势）**'; conclDir = '弱';
+    why = `命局成「${chengItem.name}」，局属异党（${chengItem.wx}）——局力大于零散之数：` +
+      '纵天干另有比印，未成局者不足恃；局中被化之支，其杂气亦不可再按原分作根';
+  } else if (chengItem && juMargin >= 1.5) {
+    concl = '**身强（局成而同类得势）**'; conclDir = '强';
+    why = `命局成「${chengItem.name}」，局属同类（${chengItem.wx}）——日主得整局之助，力厚`;
+  } else if (delingOK && rootBen) {
     concl = '**身强**'; conclDir = '强';
     why = '得令且得地——月令与根本俱得。月令之权大于零散之数，纵计分不足亦以身强论';
   } else if (!delingOK && !rootBen && !rootMid) {
     concl = '**身弱**'; conclDir = '弱';
     why = '既失令、又无同类之根。纵天干有比印，无根之扶虚而不实';
   } else if (!delingOK && rootMid) {
-    if (pct !== null && pct >= 55) { concl = '**中和偏强**'; conclDir = '中'; why = '失令而根浅，然比印成势——宜以调候与格局定用，不宜纯作扶抑'; }
+    if (pct >= 55) { concl = '**中和偏强**'; conclDir = '中'; why = '失令而根浅，然比印成势——宜以调候与格局定用，不宜纯作扶抑'; }
     else { concl = '**身弱倾向**'; conclDir = '弱'; why = '失令、根浅，帮身之力多在天干浮位（无本气根可依）'; }
   } else {
-    if (pct !== null && pct < 45) { concl = '**身弱倾向（得令而力不从心）**'; conclDir = '弱'; why = '虽得月令之气，然四支无本气根可依，克泄三方又重，气不落地'; }
-    else if (pct !== null && pct >= 55) { concl = '**偏强**'; conclDir = '强'; why = '得令而比印成势，虽无本气根，天干有显路可依'; }
+    if (pct < 45) { concl = '**身弱倾向（得令而力不从心）**'; conclDir = '弱'; why = '虽得月令之气，然四支无本气根可依，克泄三方又重，气不落地'; }
+    else if (pct >= 55) { concl = '**偏强**'; conclDir = '强'; why = '得令而比印成势，虽无本气根，天干有显路可依'; }
     else { concl = '**中和（强弱之界）**'; conclDir = '中'; why = '得令而根浅，同类与异类相当——须以格局与调候定用，扶抑退居其次'; }
   }
   const consistent = (conclDir === pctDir) || conclDir === '中' || pctDir === '中';
-  out.push('  → 综合：' + concl + '　依据：' + why);
-  out.push(`  → 两法互校：四问占 ${good}／4；计分同类占比 ${pct === null ? '—' : pct + '%'}（${pctJudge}）`
-    + (consistent
-      ? '　→ 两法方向一致（或其一为「中和」），取用可按常法走。'
-      : '　⚠ **两法方向不一致**（四问与小计分数背离）：此类盘最须小心——'
-        + '一律以「**月令＋有无本气根**」为准（已体现在上面的综合结论里），'
-        + '并须在报告中写明分歧与取舍理由，**不可只报一个数**。'));
+  return { day, dayWx, monthZhi, mWx, self, rootBen, rootMid, hasYin, hasYinTou, hasBi, hasBiTou,
+    a1, a2, a3, a4, good, delingOK, d, pctBase, pct, chengItem, juMargin, pctJudge, pctDir,
+    concl, conclDir, why, consistent };
+}
+
+function summary(ch, dt) {
+  const v = verdict(ch);
+  const out = ['── ⑦ 四问汇总 ──'];
+  out.push('  问 | 答 | 要点');
+  out.push(`  ① 得令否 | ${v.a1} | 月支 ${v.monthZhi}（${v.mWx}），日主 ${v.dayWx} 处「${v.self}」`);
+  out.push(`  ② 得地否 | ${v.a2} | ` + (v.rootBen ? '有本气根，根深' : v.rootMid ? '仅中／余气根，遇冲泄即拔' : '四支无日主之根'));
+  out.push(`  ③ 得生否 | ${v.a3} | ` + (v.hasYinTou ? '印星透干，源有显路' : v.hasYin ? '印居地支，源厚不显' : '全局无印'));
+  out.push(`  ④ 得助否 | ${v.a4} | ` + (v.hasBiTou ? '比劫透干，可分担财官' : v.hasBi ? '比劫藏支，力藏' : '无反手相帮'));
+  out.push(`  → 四问中「占」${v.good} 项（供参考，不作权重）`);
+  out.push('  → 综合：' + v.concl + '　依据：' + v.why);
+  out.push(`  → 三法互校：四问占 ${v.good}／4；单字计分 ${v.pctBase.toFixed(1)}%；` +
+    `局力修正后 ${v.pct.toFixed(1)}%（${v.pctJudge}）`
+    + (v.chengItem
+      ? '　→ **有局成，以局为准**；计分与四问只作参照，不可用零散之数去驳已成之局。'
+      : v.consistent
+        ? '　→ 方向一致（或其一为「中和」），取用可按常法走。'
+        : '　⚠ **方向不一致**（四问与计分背离）：此类盘最须小心——'
+          + '一律以「**月令＋有无本气根**」为准（已体现在上面的综合结论里），'
+          + '并须在报告中写明分歧与取舍理由，**不可只报一个数**。'));
+  if (v.chengItem) {
+    out.push(`  ⚠ 本盘有局：**${v.chengItem.name}**（局力净差 ${v.juMargin >= 0 ? '+' : ''}${r(v.juMargin)}）。` +
+      '凡成局者，取用神时须先问「此局是助我、还是攻我」：助我则顺其势，攻我则须通关或制化——' +
+      '见 `yongshen.js` 的「通关门」。');
+  }
   out.push('  ⚠ 两条例外（《滴天髓》）：**旺极宜泄不宜克，弱极宜克不宜生**。' +
     '若日主旺极（三合／三会成局而全局无一处克泄），或弱极（全局皆克泄而无一丝印比），' +
     '则不可按常规「扶弱抑强」取用，须走从格／专旺一路——' +
@@ -368,7 +489,7 @@ function main() {
   const a = process.argv.slice(2);
   const cmd = a[0], chartStr = a[1];
   if (!chartStr) {
-    console.log('用法：node wangshuai.js all|deling|dedi|desheng|dezhu|kexie|score|summary|bazi "<四柱>" ["<生辰 YYYY-MM-DD HH:MM>"]');
+    console.log('用法：node wangshuai.js all|deling|dedi|desheng|dezhu|kexie|score|juli|summary|bazi "<四柱>" ["<生辰 YYYY-MM-DD HH:MM>"]');
     return;
   }
   const ch = parseChart(chartStr);
@@ -376,15 +497,19 @@ function main() {
   const blocks = {
     deling: () => deling(ch, dt), dedi: () => dedi(ch), desheng: () => desheng(ch),
     dezhu: () => dezhu(ch), kexie: () => kexie(ch), score: () => score(ch),
+    juli: () => juliText(ch),
     summary: () => summary(ch, dt), bazi: () => bazi(ch)
   };
   if (cmd === 'all') {
     console.log('四柱：' + chartStr + (dt ? '　生辰：' + dt : ''));
     console.log('\n' + monthLing(ch, dt));
-    ['deling', 'dedi', 'desheng', 'dezhu', 'kexie', 'score', 'summary', 'bazi'].forEach(k => {
+    ['deling', 'dedi', 'desheng', 'dezhu', 'kexie', 'score', 'juli', 'summary', 'bazi'].forEach(k => {
       console.log('\n' + blocks[k]());
     });
   } else if (blocks[cmd]) console.log(blocks[cmd]());
   else console.log('未知子命令：' + cmd);
 }
-main();
+
+/* 供 yongshen.js 等调用：本文件是「旺衰」的唯一实现处，别处不要再数一遍 */
+module.exports = { parseChart, monthLing, deling, dedi, desheng, dezhu, kexie, score, scoreData, juli, juliText, verdict, summary, bazi, classOf };
+if (require.main === module) main();
