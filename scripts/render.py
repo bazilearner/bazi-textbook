@@ -10,7 +10,7 @@ Markdown → PDF（一条命令出稿）
 
 现在改成「**写 Markdown，跑一条命令**」：
 
-    python3 scripts/render.py 报告.md -o 报告.pdf --title "八字推演" --subtitle "男命 · 1981"
+    python3 scripts/render.py 报告.md -o 报告.pdf --title "八字推演" --subtitle "男命 · 1990"
 
 支持的写法（够写完整报告，不需要学新语法）：
 
