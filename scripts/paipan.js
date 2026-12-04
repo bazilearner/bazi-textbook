@@ -537,6 +537,9 @@ module.exports = {
   ganRelations, GAN_HE5, GAN_CHONG4,
   // 人元用事（节气分野）＋旺相休囚死——wangshuai.js / geju.js 共用此一处实现
   renYuan, wangXiang, RENYUAN, JIE_OF_MONTH, KU_MONTH,
+  // 局（三合／三会／六合／六冲）常量——wangshuai.js 的「局力」与 yongshen.js 共用此一处实现，
+  // 免得各脚本各写一份三合表（同一张盘在不同脚本里算出不同的局，是实测踩过的坑）
+  SANHE, SANHUI, CHONG, HE6,
   // 由四柱字符串直接取纳音/旬空/地势（晚子时换日后须重算，故导出供校验）
   _nayin: nayin, _xunKong: xunKong, _diShi: diShi, _ziGan: ziGan
 };
