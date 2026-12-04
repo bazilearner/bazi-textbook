@@ -60,7 +60,7 @@ for (const d of dates) {
 
 /* ③ 回归：非子时时段与 lunar 原生逐项一致 */
 let regress = [];
-for (const d of ['1984-02-04', '1990-05-15', '1995-08-20', '2000-01-01', '2026-12-31']) {
+for (const d of ['1984-02-04', '1990-05-15', '2005-03-12', '2000-01-01', '2026-12-31']) {
   for (let h = 0; h <= 22; h += 2) {
     const dt = `${d} ${pad(h)}:30`;
     const [Y, M, D] = d.split('-').map(Number);
@@ -80,8 +80,8 @@ for (const d of ['1984-02-04', '1990-05-15', '1995-08-20', '2000-01-01', '2026-1
 }
 
 /* ④ 两派必须不同、且各自自洽（防止 --zi same 退化成 next） */
-const a = P.makeChart('1995-08-20 23:55', 1);
-const b = P.makeChart('1995-08-20 23:55', 1, 'same');
+const a = P.makeChart('2005-03-12 23:55', 1);
+const b = P.makeChart('2005-03-12 23:55', 1, 'same');
 if (a.p.day === b.p.day) bad.push('--zi same 与默认口径日柱相同，开关未生效');
 if (b.p.time[0] !== wuShu(b.p.day[0], '子')) bad.push('--zi same 的时干未按当日日干起');
 
