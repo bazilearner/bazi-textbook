@@ -1,0 +1,135 @@
+/* =====================================================================
+   report.css —— 命理报告的出版级版式（HTML → PDF，配合 scripts/render_html.py）
+   设计取向：浅色纸面、宋体正文、黑体标题、楷体引文；表格留白宽、层次靠留白与细线。
+   与 scripts/pdfkit.py（reportlab）互为备份：pdfkit 管「稳」，本表管「美」。
+   ===================================================================== */
+
+@page {
+  size: A4;
+  margin: 21mm 19mm 19mm 19mm;
+  /* 页眉文字由 render_html.py 注入的 @page 覆盖；此处仅定式样 */
+  @top-left  { content: ""; font-size:7.5pt; color:#9A8E7E; letter-spacing:.06em; }
+  @top-right { content: ""; font-size:7.5pt; color:#9A8E7E; letter-spacing:.06em; }
+  @bottom-center { content: counter(page); font-size:8pt; color:#9A8E7E; }
+}
+@page cover { margin:0; @top-left{content:""} @top-right{content:""} @bottom-center{content:""} }
+
+html { -weasy-hyphens:none; }
+body {
+  font-family: 'Serif', 'Source Han Serif SC', serif;
+  font-size: 10.2pt; line-height: 1.92; color:#211C16; margin:0;
+}
+
+/* ---------------- 封面 ---------------- */
+.cover {
+  page: cover; height:297mm; width:210mm; background:#171310; color:#EDE4D6;
+  padding:34mm 26mm; position:relative; page-break-after:always;
+}
+.cover .rule { width:58mm; height:1.6pt; background:#A87B4B; margin:0 0 9mm 0; }
+.cover h1 { font-family:'Serif', serif; font-weight:600; font-size:31pt; line-height:1.34;
+            letter-spacing:.14em; margin:0; color:#F3EADA; }
+.cover .sub { margin-top:7mm; font-family:'Kai', serif; font-size:13pt; color:#C8A97C; letter-spacing:.22em; }
+.cover .meta { position:absolute; left:26mm; bottom:34mm; width:118mm;
+               font-family:'Sans', sans-serif; font-size:9pt; line-height:2.35;
+               color:#B9AC98; letter-spacing:.08em; }
+.cover .meta b { color:#E7DCC9; font-weight:400; }
+.cover .seal { position:absolute; right:26mm; bottom:34mm; width:26mm; height:26mm;
+               border:1.1pt solid #A87B4B; color:#A87B4B; font-family:'Kai', serif;
+               font-size:9.5pt; line-height:1.5; text-align:center; padding-top:5.2mm;
+               letter-spacing:.1em; opacity:.85; }
+.cover .ghost { position:absolute; right:22mm; top:30mm; font-family:'Serif', serif;
+                font-size:120pt; color:#241E18; line-height:1; }
+
+/* ---------------- 篇 / 章 ---------------- */
+h2.sec {
+  font-family:'Sans', sans-serif; font-weight:600; font-size:15pt; color:#1E1A15;
+  margin:0 0 7mm 0; padding-bottom:3.2mm; border-bottom:0.9pt solid #D9CDB9;
+  letter-spacing:.04em; page-break-after:avoid;
+}
+h2.sec .no { color:#A87B4B; font-size:11pt; margin-right:4mm; letter-spacing:.12em; }
+h2.sec .en { float:right; font-size:7.6pt; color:#B6A894; font-weight:400; letter-spacing:.18em; padding-top:3mm; }
+h3 { font-family:'Sans', sans-serif; font-weight:600; font-size:11.2pt; color:#7A4327;
+     margin:8mm 0 3mm 0; letter-spacing:.04em; page-break-after:avoid; }
+h4 { font-family:'Sans', sans-serif; font-weight:600; font-size:10pt; color:#3A322A;
+     margin:5mm 0 2mm 0; page-break-after:avoid; }
+
+p { margin:0 0 3.4mm 0; text-align:justify; }
+p.lead { font-family:'Kai', serif; font-size:11.4pt; line-height:2.05; color:#4A3B2C; }
+.newpage { page-break-before:always; }
+
+/* ---------------- 表格 ---------------- */
+table { width:100%; border-collapse:collapse; margin:3mm 0 6mm 0; font-size:8.9pt; line-height:1.62; }
+th { font-family:'Sans', sans-serif; font-weight:600; font-size:8.4pt; color:#4A3B2C;
+     background:#F2EADC; border-top:0.9pt solid #C9B79B; border-bottom:0.6pt solid #C9B79B;
+     padding:2.1mm 2mm; text-align:center; letter-spacing:.04em; }
+td { border-bottom:0.4pt solid #E6DCCB; padding:1.9mm 2mm; vertical-align:top; }
+tr { page-break-inside:avoid; }
+td.c, th.c { text-align:center; }
+
+/* 盘面四柱表 */
+table.pillar td, table.pillar th { text-align:center; }
+table.pillar .big { font-family:'Serif', serif; font-size:16pt; font-weight:600; line-height:1.5; }
+table.pillar .lab { font-family:'Sans', sans-serif; font-size:7.8pt; color:#8A7A64; letter-spacing:.1em; }
+table.pillar .rowlab { font-family:'Sans', sans-serif; font-size:8pt; color:#8A7A64;
+                       background:#FAF6EE; letter-spacing:.08em; }
+
+/* 五行条形（weasyprint 52 不支持 flex，用 table 实现） */
+table.bars { width:100%; border-collapse:collapse; margin:4mm 0 6mm 0; }
+table.bars td { border:0; padding:0; vertical-align:middle; }
+table.bars td.nm { width:26mm; font-family:'Sans', sans-serif; font-size:9pt;
+                   letter-spacing:.1em; padding-bottom:2.2mm; }
+table.bars td.track { background:#F3EDE2; padding:0; }
+table.bars td.track div { height:6.2mm; }
+table.bars td.val { width:20mm; text-align:right; padding-left:4mm; padding-bottom:2.2mm;
+                    font-family:'Sans', sans-serif; font-size:8.6pt; color:#7A6C58; }
+
+/* ---------------- 提示框 / 诗赞 ---------------- */
+.note { background:#FAF5EA; border-left:2.4pt solid #C09A62; padding:4mm 5mm;
+        margin:4mm 0 5mm 0; page-break-inside:avoid;
+        font-size:9.4pt; line-height:1.86; color:#4A3B2C; }
+.note .t { font-family:'Sans', sans-serif; font-weight:600; font-size:8.6pt; color:#8A6431;
+           letter-spacing:.1em; display:block; margin-bottom:1.6mm; }
+.verse { page-break-inside:avoid; font-family:'Kai', serif; font-size:12pt; line-height:2.1;
+         color:#3A2E22; text-align:center; margin:5mm 0 6mm 0; letter-spacing:.14em; }
+
+/* ---------------- 五档徽章 ---------------- */
+.tag { display:inline-block; font-family:'Sans', sans-serif; font-size:8pt;
+       padding:.6mm 2.2mm; border-radius:1.2mm; letter-spacing:.06em; }
+.r5 { background:#A3372A; color:#FFF6EE; }   /* 用 / 吉 */
+.r4 { background:#C08A4E; color:#FFFBF3; }   /* 相 / 较吉 */
+.r3 { background:#EDE4D4; color:#6B5D4A; }   /* 喜 / 闲 / 平 */
+.r2 { background:#7E8C99; color:#F7FAFC; }   /* 忌（轻） / 谨慎 */
+.r1 { background:#3E4A54; color:#F0F4F6; }   /* 忌（重） / 不宜 */
+
+/* ---------------- 目录（页码自动，不需手改） ---------------- */
+.tocwrap { page-break-after:always; padding-top:6mm; }
+.tocwrap h1 { font-family:'Serif', serif; font-weight:600; font-size:20pt; color:#1E1A15;
+              letter-spacing:.34em; margin:0 0 2mm 0; }
+.tocwrap .tip { font-family:'Kai', serif; font-size:9.5pt; color:#8A7A64;
+                letter-spacing:.1em; margin-bottom:5mm; }
+table.toc { width:100%; border-collapse:collapse; font-size:10.2pt; }
+table.toc td { border-bottom:0.4pt dotted #C9B79B; padding:2.5mm 0; vertical-align:bottom; }
+table.toc td.n { width:15mm; font-family:'Sans', sans-serif; font-size:9pt; color:#A87B4B; letter-spacing:.1em; }
+table.toc td.p { width:18mm; text-align:right; font-family:'Sans', sans-serif; font-size:9pt; color:#6B5D4A; }
+table.toc a { color:inherit; text-decoration:none; }
+table.toc td.p a::after { content: target-counter(attr(href), page); }
+table.toc tr.sub td { font-size:8.8pt; color:#5A4C3A; padding:1.4mm 0 1.4mm 15mm;
+                      border-bottom:0.3pt dotted #E2D7C4; line-height:1.5; }
+
+/* ---------------- 流年页头（float 而非 flex） ---------------- */
+.yhead { border-bottom:0.9pt solid #D9CDB9; padding-bottom:2.4mm; margin:0 0 3.6mm 0; page-break-after:avoid; }
+.yhead .y  { font-family:'Sans', sans-serif; font-weight:600; font-size:13.5pt; color:#1E1A15; letter-spacing:.04em; }
+.yhead .gz { font-family:'Serif', serif; font-size:14pt; color:#7A4327; margin-left:4mm; letter-spacing:.16em; }
+.yhead .dg { float:right; font-family:'Sans', sans-serif; font-size:8.4pt; color:#8A7A64;
+             letter-spacing:.08em; padding-top:3mm; }
+.yintro { font-size:9.6pt; line-height:1.88; color:#3A322A; margin:0 0 3mm 0; text-align:justify; }
+.yintro b { color:#7A4327; font-weight:600; }
+
+/* ---------------- 杂项 ---------------- */
+ul, ol { margin:2mm 0 4mm 0; padding-left:5.5mm; }
+li { margin-bottom:1.6mm; text-align:justify; }
+ul.tight li, ol.tight li { margin-bottom:.9mm; }
+.small { font-size:8.6pt; color:#7A6C58; line-height:1.7; }
+code { font-family:'Mono', monospace; font-size:8.6pt; background:#F4EFE6; padding:0 .8mm; }
+blockquote { margin:4mm 0; padding:3mm 5mm; border-left:2pt solid #C9B79B;
+             color:#5A4C3A; font-size:9.4pt; background:#FBF7EF; }
