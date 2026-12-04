@@ -10,6 +10,7 @@ envs/
 out/
 *.pdf
 !examples/*.pdf
+!docs/sample-report.pdf
 *.log
 
 # 系统与编辑器
