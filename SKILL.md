@@ -1,6 +1,6 @@
 ---
 name: bazi-full-analysis
-description: 八字命理全流程推演——按「起盘 → 定旺衰 → 取用神 → 辨格局 → 断岁运」五步教学式推导，从排盘、真太阳时校正、得令/得地/得生/得助四问＋局力修正、取用神（扶抑七路/通关四式/调候/病药 + 四门归一 + 五档 + 自洽十查，`scripts/yongshen.js`）到十神六亲、神煞、疾病、富贵穷通、岁运应期，并可做家庭成员合参，最后出中文富排版 PDF。**零外部知识依赖**（不挂任何知识库也能出项数齐全的报告：全部判断规则，以及《子平真诠》《滴天髓》《穷通宝鉴》《神峰通考》《三命通会》《渊海子平》等典籍条文，均已内置在 references/，引文标书名篇名）；**唯一外部包**为 `lunar-typescript`（只用于节气表与农历换算，首次 `npm install` 一次，装好后完全离线可用，见「前置：依赖」）；重排 PDF 另需 reportlab/pypdf；**出稿一条命令**（`scripts/render.py`，Markdown → PDF）。**教学式可出 26 页、38 张表**（深度基线见 `references/depth-baseline.md`，`scripts/worksheet.js` 排底稿、`scripts/depthcheck.py` 量厚度）。触发词：排八字、八字推演、批八字、命理分析、教学版命理、一步步推、合婚、合参、看用神、看旺衰、看格局、大运流年、逐月建议、岁运应期、命盘。
+description: 八字命理全流程推演——按「起盘 → 定旺衰 → 取用神 → 辨格局 → 断岁运」五步教学式推导，从排盘、真太阳时校正、得令/得地/得生/得助四问＋局力修正、取用神（扶抑七路/通关四式/调候/病药 + 四门归一 + 五档 + 自洽十查，`scripts/yongshen.js`）到十神六亲、神煞、疾病、富贵穷通、岁运应期，并可做家庭成员合参，最后出中文富排版 PDF。**零外部知识依赖**（不挂任何知识库也能出项数齐全的报告：全部判断规则，以及《子平真诠》《滴天髓》《穷通宝鉴》《神峰通考》《三命通会》《渊海子平》等典籍条文，均已内置在 references/，引文标书名篇名）；**唯一外部包**为 `lunar-typescript`（只用于节气表与农历换算，首次 `npm install` 一次，装好后完全离线可用，见「前置：依赖」）；**出稿默认走 HTML 路径**（`scripts/render_html.py` + `assets/report.css`，封面／自动页码目录／三线表／五档徽章现成，需 WeasyPrint）；表格极多、要跑像素体检时走 reportlab 路径（`scripts/render.py`）。**缺封面或缺目录的 PDF 判为不合格。****教学式可出 26 页、38 张表**（深度基线见 `references/depth-baseline.md`，`scripts/worksheet.js` 排底稿、`scripts/depthcheck.py` 量厚度）。触发词：排八字、八字推演、批八字、命理分析、教学版命理、一步步推、合婚、合参、看用神、看旺衰、看格局、大运流年、逐月建议、岁运应期、命盘。
 version: 1.9.1
 license: MIT
 agent_created: true
@@ -635,8 +635,8 @@ $P depthcheck.py 报告.pdf --style conclusion
 **出 PDF 不要再手写 reportlab**——报告写成 Markdown，一条命令出稿：
 
 ```bash
-$P scripts/render.py 报告.md -o 报告.pdf --title "八字推演" --subtitle "男命 · 1981" \
-   --footer-left "教学式推演 · 男命 · 1981-02-28" --footer-right "bazi-textbook"
+$P scripts/render.py 报告.md -o 报告.pdf --title "八字推演" --subtitle "男命 · 1990" \
+   --footer-left "教学式推演 · 男命 · 1990-05-15" --footer-right "bazi-textbook"
 ```
 
 `render.py` 认得这些写法，够写完整报告，不必学新语法：
