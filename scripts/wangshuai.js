@@ -35,6 +35,21 @@ const LU = { 甲: '寅', 乙: '卯', 丙: '巳', 丁: '午', 戊: '巳', 己: '�
 const REN = { 甲: '卯', 丙: '午', 戊: '午', 庚: '酉', 壬: '子' };  // 阴干无刃（流派不一，只列不判）
 const MU = { 木: '未', 火: '戌', 土: '戌', 金: '丑', 水: '辰' };
 
+/* 禄刃核验：身弱用比劫者，须先问「比劫帮身有无凭据」。
+   帮是借力，须自身先有立足之地——故以日主之禄、之刃（阳干）为凭。
+   阴干无刃（流派不一），故阴干日主只剩「禄」一处可凭。 */
+function luRen(ch) {
+  const day = ch[2].gan;
+  const zhiArr = ch.map(x => x.zhi);
+  const lu = LU[day], ren = REN[day] || null;
+  return {
+    day, lu, luIn: zhiArr.includes(lu),
+    ren, renIn: ren ? zhiArr.includes(ren) : false,
+    hasLuRen: zhiArr.includes(lu) || (ren ? zhiArr.includes(ren) : false),
+    yinGan: !ren,
+  };
+}
+
 function parseChart(s) {
   const p = String(s).replace(/[,，、]/g, ' ').split(/\s+/).filter(Boolean);
   if (p.length !== 4) throw new Error('四柱格式应为「年柱 月柱 日柱 时柱」');
@@ -440,6 +455,41 @@ function verdict(ch) {
     concl, conclDir, why, consistent };
 }
 
+/* ---------- 口径并排（两把尺子，永不互校）----------
+   用户/读者最易在此处混用：同一张盘，说「金四见」还是「金五见」，全看口径。
+   故本命令把两套口径一次列全，并写明本气／中气／余气的定义与「不得重复计数」之戒。 */
+function kouting(ch) {
+  const day = ch[2].gan, dw = GAN_WX[day];
+  const out = ['── 口径声明（两把尺子，各有其用，不可相加、不可互校）──'];
+  out.push('  共同前提：**地支本气＝该支藏干的第一位**（如寅藏甲丙戊，甲为本气）；');
+  out.push('            **中气＝第二位**（丙）；**余气＝第三位**（戊）。无第三位者，只有本气与中气。');
+  out.push('            ⚠ 本气已在「地支本气」栏计过一次，**不得在「藏干」栏再计**——重复计是旧稿最常见的硬伤。');
+
+  /* 口径甲：八字本体（四干＋四支本气，各 1 分，共 8 分） */
+  const jia = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
+  ch.forEach(p2 => { jia[GAN_WX[p2.gan]]++; jia[GAN_WX[ZHI_HIDE[p2.zhi][0]]]++; });
+  const sameJ = jia[dw] + jia[SHENG[dw]], allJ = 8;
+  out.push('');
+  out.push('  【口径甲 · 八字本体】四干＋四支本气，各 1 分，合 8 分。用途：看偏枯之形，最直观、不可争。');
+  out.push('     ' + WX_ORDER.map(w => `${w} ${jia[w]}`).join('　'));
+  out.push(`     → 同类（比劫${jia[dw]}＋印${jia[SHENG[dw]]}）＝${sameJ}／8＝**${(sameJ / allJ * 100).toFixed(1)}%**`);
+
+  /* 口径乙：力量计分（细口径＋局力修正） */
+  const v = verdict(ch), sc = scoreData(ch);
+  out.push('');
+  out.push('  【口径乙 · 力量计分】天干 1／日干本体 1／本气 1／中气 0.5／余气 0.25，**月支各项再乘 2**；');
+  out.push('     并作局力修正（三合三会成立者加权，被合被冲者折减）。用途：判强弱之数，可逐项复算。');
+  out.push(`     → 单字计分：同类 ${sc.same}／异类 ${sc.diff}，合 ${sc.tot} → **${(sc.same / sc.tot * 100).toFixed(1)}%**`);
+  out.push(`     → 局力修正后：**${v.pct.toFixed(1)}%**（判定线 45%／55%）`);
+
+  out.push('');
+  out.push('  ⚠ 三条禁令：');
+  out.push('     ① **同一份报告里只许用一个口径写百分比**。甲说 25%、乙说 38.3%、丙说 32.2%——三个都对，混着写就是错。');
+  out.push('     ② 报「某行几见」时须注明是否含藏干：如「金四见（明三藏一）」，不许只写「四见」。');
+  out.push('     ③ 两套口径**不可相加、不可互相核对**，也不可用甲去驳乙。');
+  return out.join('\n');
+}
+
 function summary(ch, dt) {
   const v = verdict(ch);
   const out = ['── ⑦ 四问汇总 ──'];
@@ -489,7 +539,7 @@ function main() {
   const a = process.argv.slice(2);
   const cmd = a[0], chartStr = a[1];
   if (!chartStr) {
-    console.log('用法：node wangshuai.js all|deling|dedi|desheng|dezhu|kexie|score|juli|summary|bazi "<四柱>" ["<生辰 YYYY-MM-DD HH:MM>"]');
+    console.log('用法：node wangshuai.js all|deling|dedi|desheng|dezhu|kexie|score|juli|summary|bazi|kouting "<四柱>" ["<生辰 YYYY-MM-DD HH:MM>"]');
     return;
   }
   const ch = parseChart(chartStr);
@@ -498,12 +548,13 @@ function main() {
     deling: () => deling(ch, dt), dedi: () => dedi(ch), desheng: () => desheng(ch),
     dezhu: () => dezhu(ch), kexie: () => kexie(ch), score: () => score(ch),
     juli: () => juliText(ch),
-    summary: () => summary(ch, dt), bazi: () => bazi(ch)
+    summary: () => summary(ch, dt), bazi: () => bazi(ch),
+    kouting: () => kouting(ch)
   };
   if (cmd === 'all') {
     console.log('四柱：' + chartStr + (dt ? '　生辰：' + dt : ''));
     console.log('\n' + monthLing(ch, dt));
-    ['deling', 'dedi', 'desheng', 'dezhu', 'kexie', 'score', 'juli', 'summary', 'bazi'].forEach(k => {
+    ['deling', 'dedi', 'desheng', 'dezhu', 'kexie', 'score', 'juli', 'summary', 'bazi', 'kouting'].forEach(k => {
       console.log('\n' + blocks[k]());
     });
   } else if (blocks[cmd]) console.log(blocks[cmd]());
@@ -511,5 +562,5 @@ function main() {
 }
 
 /* 供 yongshen.js 等调用：本文件是「旺衰」的唯一实现处，别处不要再数一遍 */
-module.exports = { parseChart, monthLing, deling, dedi, desheng, dezhu, kexie, score, scoreData, juli, juliText, verdict, summary, bazi, classOf };
+module.exports = { LU, REN, MU, luRen, kouting, parseChart, monthLing, deling, dedi, desheng, dezhu, kexie, score, scoreData, juli, juliText, verdict, summary, bazi, classOf };
 if (require.main === module) main();
